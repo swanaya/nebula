@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  scylladb:
+    image: scylladb/scylla:latest
+    container_name: ketivee-scylladb
+    ports:
+      - "9042:9042"
+      - "9160:9160"
+    environment:
+      - SCYLLA_SNITCH=SimpleSnitch
+    volumes:
+      - scylla_data:/var/lib/scylla
+    healthcheck:
+      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - ketivee
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ketivee-drive
+    ports:
+      - "3000:3000"
+    depends_on:
+      scylladb:
+        condition: service_healthy
+    environment:
+      - SCYLLADB_HOSTS=scylladb:9042
+      - SCYLLADB_LOCAL_DC=datacenter1
+      - SCYLLADB_KEYSPACE=ketivee_drive
+      - SCYLLADB_USER=cassandra
+      - SCYLLADB_PASSWORD=cassandra
+      - NEXT_PUBLIC_API_URL=http://localhost:3000
+    volumes:
+      - .:/app
+      - /app/node_modules
+    networks:
+      - ketivee
+
+volumes:
+  scylla_data:
+
+networks:
+  ketivee:
+    driver: bridge
